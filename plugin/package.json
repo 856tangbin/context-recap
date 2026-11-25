@@ -1,6 +1,6 @@
 {
   "name": "@local/context-recap-board",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "右侧栏常驻的会话看板：聚合所有未归档会话的 context-recap 卡片。",
@@ -15,6 +15,7 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "skill/SKILL.md",
     "docs",
     "icon.svg",
     "README.md"

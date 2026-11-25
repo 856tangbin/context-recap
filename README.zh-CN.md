@@ -111,7 +111,21 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 
 ## 安装
 
-### 方式一：安装脚本（推荐）
+### 方式零：只装插件（最简）
+
+在 DSH 的 Plugins 页用 **Add plugin** 选本地目录，或用 `plugin_manager` 的 `install_bundle`
+指向 `context-recap/plugin`：
+
+```powershell
+git clone https://github.com/856tangbin/context-recap.git
+# 然后在 Plugins 页选择 context-recap\plugin 目录
+```
+
+插件自带技能（`skill/SKILL.md`）与收尾规则（系统提示段），启用后无需再跑安装脚本、
+也不用改 `~/.dsh/AGENTS.md`。插件自带的技能是内嵌版，不含 `scripts/board.mjs` 快照；
+需要快照时仍可用仓库里的脚本。
+
+### 方式一：安装脚本（文件技能 + 全局指令）
 
 ```powershell
 # Windows
@@ -144,19 +158,25 @@ sh install.sh --global-instruction
 
 ## 运行机制
 
-该技能由两个组件协同实现，二者职责不同：
+行为由三种可选的载体提供，职责不同：
 
 | 组件 | 载体 | 职责 |
 |---|---|---|
-| 技能 | `~/.dsh/skills/context-recap/SKILL.md` | 定义执行步骤、卡片格式、看板命令与边界 |
+| 插件 bundle（推荐） | `plugin/`，经 `install_bundle` 安装 | 右侧栏「看板」tab；Host 侧注册内嵌技能与收尾提示段 |
+| 文件技能 | `~/.dsh/skills/context-recap/SKILL.md` | 定义执行步骤、卡片格式、看板命令与边界 |
 | 全局指令 | `~/.dsh/AGENTS.md` 中的标记区块 | 将该行为声明为默认行为，保证逐轮生效 |
+
+三者可单独或组合使用。装了插件时，技能与收尾规则由插件提供：Host `index.js` 用
+`ctx.skills.register` 注册内嵌技能、用 `ctx.systemPrompt.section` 注入提示段；
+若检测到 `~/.dsh/AGENTS.md` 里仍有 `<!-- context-recap:begin -->` 区块，则跳过提示段，
+避免重复占 token。文件技能存在时优先于内嵌版。
 
 仅部署技能不足以保证触发。DSH 每轮仅将技能的标识与描述注入系统提示，是否加载由模型自行判定。
 实测结果：新建会话中 `context-recap` 已存在于技能目录，但两轮交互共产生 0 次工具调用，
-亦无任何摘要输出。因此需由全局指令承载「必须执行」这一约束；全局指令由 DSH 注入每个会话的系统提示。
+亦无任何摘要输出。因此需要一个「必须执行」的约束：插件注入的提示段，或全局指令区块。
 
 全局指令区块以 `<!-- context-recap:begin -->` 与 `<!-- context-recap:end -->` 界定。
-安装脚本对该区块执行替换而非追加，故可重复执行。移除该区块即解除全局生效。
+安装脚本对该区块执行替换而非追加，故可重复执行。移除该区块即解除该途径的全局生效。
 
 ## 依赖与降级
 
@@ -193,7 +213,7 @@ SKILL.md                    技能本体：步骤、卡片格式、看板命令�
 AGENTS.md.template          全局指令片段：声明默认行为与看板触发
 references/recap-format.md  卡片模板与正反例、旧卡片兼容说明
 scripts/board.mjs           聚合脚本：读未归档会话 → 扫卡片 → 生成 BOARD.md
-plugin/                     可选插件：右侧栏常驻「看板」tab（独立安装）
+plugin/                     自包含插件：右侧栏看板 + 内嵌技能与收尾提示
 install.ps1                 Windows 安装脚本
 install.sh                  macOS / Linux 安装脚本
 README.md                   英文文档
@@ -227,6 +247,9 @@ README.zh-CN.md             中文文档（默认展示）
 - `v0.6.1`：看板视觉与交互定稿 —— 点线签列表、进行中绿 / 已完成灰的渐变底、运行中转环、
   双击打开、当前会话高亮；已完成默认折叠且切换按钮置于组头，展开状态跨会话与刷新保持；
   无卡片的会话不再展示。
+- `v0.7.0`：插件改为自包含 —— `plugin/skill/SKILL.md` 经 `ctx.skills.register` 注册为 runtime 技能，
+  收尾规则改由 `ctx.systemPrompt.section` 注入（检测到 AGENTS.md 区块则跳过）；装一个插件即可，
+  文件技能与安装脚本降为可选；本机已按纯插件模式运行。
 
 ## 许可
 

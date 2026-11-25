@@ -114,7 +114,21 @@ sidebar (guide page → "Board"). It ships in this repository under `plugin/`; i
 
 ## Installation
 
-### Option 1: install script (recommended)
+### Option 0: plugin only (simplest)
+
+In DSH, install `context-recap/plugin` as a local bundle from the Plugins page (**Add plugin**), or
+point `plugin_manager` `install_bundle` at it:
+
+```powershell
+git clone https://github.com/856tangbin/context-recap.git
+# then pick context-recap\plugin in the Plugins page
+```
+
+The bundle carries the skill (`skill/SKILL.md`) and the closing rule (a system-prompt section), so no
+install script is needed and `~/.dsh/AGENTS.md` is left untouched. The embedded skill has no
+`scripts/board.mjs` snapshot; use the in-repo script when you need one.
+
+### Option 1: install script (file skill + global instruction)
 
 ```powershell
 # Windows
@@ -147,22 +161,28 @@ grouping; if the plugin is installed, refresh the page and the right sidebar gui
 
 ## How It Is Wired
 
-The behaviour is implemented by two components with distinct responsibilities:
+The behaviour can be provided by three interchangeable carriers:
 
 | Component | Location | Responsibility |
 |---|---|---|
-| Skill | `~/.dsh/skills/context-recap/SKILL.md` | Defines the steps, the card format, the board command and the boundaries |
+| Plugin bundle (recommended) | `plugin/`, installed via `install_bundle` | Right-sidebar "Board" tab; the Host half registers the embedded skill and the closing-rule prompt section |
+| File skill | `~/.dsh/skills/context-recap/SKILL.md` | Defines the steps, the card format, the board command and the boundaries |
 | Global instruction | Marked block in `~/.dsh/AGENTS.md` | Declares the behaviour as default and guarantees per-turn activation |
+
+With the plugin installed, the skill and the closing rule come from the bundle: the Host `index.js` calls
+`ctx.skills.register` for the embedded skill and `ctx.systemPrompt.section` for the prompt section. When
+the `<!-- context-recap:begin -->` block is still present in `~/.dsh/AGENTS.md`, the prompt section is
+skipped to avoid duplicate tokens. A file skill, when present, takes precedence over the embedded one.
 
 Installing the skill alone is insufficient. On every turn DSH injects only the skill's identifier and
 description into the system prompt; whether the skill is loaded is decided by the model. Measured result:
 in a new session `context-recap` was present in the skill catalogue, yet two consecutive turns produced
-zero tool calls and no recap. The global instruction therefore carries the "must run" constraint, and
-DSH injects it into the system prompt of every session.
+zero tool calls and no recap. The "must run" constraint therefore comes from either the plugin's prompt
+section or the global instruction block, both of which reach the system prompt of every session.
 
 The block is delimited by `<!-- context-recap:begin -->` and `<!-- context-recap:end -->`. The install
 scripts replace the block rather than appending to it, so they are safe to re-run. Removing the block
-disables the behaviour globally.
+turns off that route.
 
 ## Dependencies and Fallbacks
 
@@ -208,7 +228,7 @@ SKILL.md                    Skill body: steps, card format, board command, bound
 AGENTS.md.template          Global instruction fragment: default behaviour and board trigger
 references/recap-format.md  Card template, worked examples, legacy-card notes
 scripts/board.mjs           Aggregator: unarchived sessions → cards → BOARD.md
-plugin/                     Optional plugin: persistent "Board" tab in the right sidebar
+plugin/                     Self-contained bundle: board tab + embedded skill and prompt rule
 install.ps1                 Windows installer
 install.sh                  macOS / Linux installer
 README.md                   English documentation (default)
@@ -248,6 +268,9 @@ README.zh-CN.md             Simplified Chinese documentation
   gradient rows, spinner for running sessions, double-click to open, current-session highlight;
   the done section collapses by default with its toggle above the group and keeps its state across
   session switches and reloads; sessions without a card are no longer shown.
+- `v0.7.0`: the bundle became self-contained — `plugin/skill/SKILL.md` is registered as a runtime skill via
+  `ctx.skills.register`, and the closing rule is injected with `ctx.systemPrompt.section` (skipped when the
+  AGENTS.md block is present). One plugin install is enough; the file skill and installers became optional.
 
 ## License
 

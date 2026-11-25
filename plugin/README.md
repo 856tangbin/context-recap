@@ -29,13 +29,27 @@
 
 页面头部有刷新按钮；切回标签页时不会自动重读，避免无谓的 IO。数据量很小，点一下即可。
 
+## 自包含：装插件就够
+
+这个 bundle 不只提供右侧栏页面，Host 侧 `index.js` 还会：
+
+- 把 `skill/SKILL.md` 注册成 runtime 技能 `context-recap`（`ctx.skills.register`），
+  不用再跑 `install.ps1` 往 `~/.dsh/skills/` 复制文件；
+- 注册一段系统提示（`ctx.systemPrompt.section`），要求每轮实质回答结束静默更新卡片。
+  **检测到 `$DSH_HOME/AGENTS.md` 里还有 `<!-- context-recap:begin -->` 区块时自动跳过**，
+  避免和 install.ps1 装的规则重复占 token。想只用插件的话，删掉那段 AGENTS.md 即可。
+
+文件版技能仍然兼容：同时存在时，`~/.dsh/skills/context-recap` 优先于内嵌版本。
+`skill/SKILL.md` 与仓库根目录的 `SKILL.md` 是同一套卡片规则的两份文案（插件版不提文件安装），
+改规则时两处一起改。
+
 ## 依赖
 
-- DSH 内置服务：`slots`、`locale`、`sidebarRightTabs`、`remote`、`remote.workspaceFiles`、
-  `uiWorkspace`。
+- DSH 内置服务：客户端 `slots`、`locale`、`sidebarRightTabs`、`remote`、`remote.workspaceFiles`、
+  `uiWorkspace`；Host `skills`、`systemPrompt`。
   （`sessions` / `workspaces` 只是 slot 的 standardProps，不是可注入的 cordis 服务，写进
   `inject` 会让插件永远等待。）
-- 不依赖任何第三方插件；不注入 Host 代码（`index.js` 为空 `apply`）。
+- 不依赖任何第三方插件。
 - 需要卡片按 `context-recap` 技能的新格式（YAML frontmatter：`session/title/status/updated/next`）。
 
 ## 与脚本版的关系
