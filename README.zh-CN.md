@@ -10,6 +10,12 @@
 
 卡片顶部的 frontmatter 使所有摘要支持自动聚合：按需运行 `scripts/board.mjs`，即可将全部**未归档**会话的卡片汇总生成 `.context-recap/BOARD.md` 全局看板，并按「阻塞 → 进行中 → 已完成 → 缺卡片」分组排序，让你一眼掌握当前并行推进的所有任务。卡片与看板均保存在本地磁盘，**不占用任何模型上下文（Token）**。
 
+## 预览
+
+<img src="docs/images/screenshot.png" width="820" alt="右侧栏看板，按状态分组">
+
+*对话旁边的「看板」标签页：每个未归档会话一张卡片，按状态分组，当前查看的会话高亮显示。*
+
 ## 工作原理
 
 每次实质性回答结束时，技能会自动执行以下两步：
@@ -206,6 +212,7 @@ locale/{zh,en}.json         插件名称、描述与详情入口（面板界面�
 icon.svg                    插件图标
 skill/SKILL.md              内嵌版技能定义（供插件注册使用）
 docs/                       详细架构文档（DETAIL.md）与插件技术说明
+docs/images/                本 README 使用的界面截图
 SKILL.md                    独立文件技能定义
 AGENTS.md.template          全局 / 项目级指令模板
 references/recap-format.md  卡片模板、正反例及旧版卡片兼容说明

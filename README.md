@@ -10,6 +10,12 @@ These cards serve as the data source for the task board and remain **invisible d
 
 Each card includes YAML frontmatter so recaps can be aggregated automatically. Running `scripts/board.mjs` merges all cards from **unarchived** sessions into `.context-recap/BOARD.md`, sorted by **Blocked → In Progress → Done → Missing**. Both cards and boards live locally on disk, consuming zero model context tokens.
 
+## Preview
+
+<img src="docs/images/screenshot.png" width="820" alt="The recap board in the right sidebar, grouped by status">
+
+*The **Board** tab next to a session: one card per unarchived session, grouped by status, with the session you are viewing highlighted.*
+
 ## How It Works
 
 At the end of every substantive response, the skill performs two actions:
@@ -205,6 +211,7 @@ locale/{zh,en}.json         Plugin name, description, and detail entry (panel UI
 icon.svg                    Plugin icon
 skill/SKILL.md              Embedded skill definition bundled with the plugin
 docs/                       Detailed architecture notes (DETAIL.md)
+docs/images/                Screenshot used by this README
 SKILL.md                    Standalone file skill definition
 AGENTS.md.template          Global/project instruction snippet
 references/recap-format.md  Card templates, examples, and legacy card compatibility notes
