@@ -75,7 +75,7 @@ The script executes four steps locally without any LLM calls:
 1. Reads `~/.dsh/storages/workspace.json` to collect all **unarchived** sessions (excluding `archivedSessionIds`).
 2. Scans `<workspace.path>\.context-recap\<session-id>.md` across workspaces for recap cards.
 3. Groups and sorts items: `⛔ Blocked → ▶ In Progress (by updated time; tagged "Idle for N days" after 3 days) → ⏸ Done (unarchived) → ❓ Missing Card`.
-4. Writes `<cwd>\.context-recap\BOARD.md`, prints the output, and opens it via `sidebar_open`.
+4. Writes `<cwd>\.context-recap\BOARD.md` and prints the output. The script never opens the sidebar itself; the agent calls `sidebar_open` when a visible board is wanted.
 
 **CLI Options:**
 
@@ -94,14 +94,15 @@ The script executes four steps locally without any LLM calls:
 This repository doubles as a DSH plugin bundle (located at the repository root) that provides a live right-sidebar board:
 
 - **Install**: Open DSH **Plugins** → **Add plugin**, enter `https://github.com/856tangbin/context-recap` (or select a local clone), and refresh the page. Alternatively, use `plugin_manager` → `install_bundle`.
-- **Usage**: Open the right sidebar → **Board** tab. Double-click any card to jump directly to that session, or click refresh in the top-right corner.
-- **Data Source**: Reads the exact same `.context-recap/<session-id>.md` cards and `~/.dsh/storages/workspace.json` archive list as `board.mjs`, with zero file writes or LLM calls.
-- **CLI vs. Plugin**: The CLI script generates a static `BOARD.md` snapshot (ideal for Git commits or external tools), while the plugin offers a live interactive view that refreshes on open.
+- **Usage**: The **Board** tab opens automatically when you enter a session; if another file tab is open, the board is brought to the front. Double-click any card to jump to that session, or click **Refresh** in the top-right corner to force a reread.
+- **Data Source**: Same source as `board.mjs`—reads `.context-recap/<session-id>.md` from every workspace and uses the DSH workspace registry (`useWorkspaces()` → `sessionIds` and `archivedSessionIds`) to decide what is unarchived. It does not read `workspace.json` directly, never writes files, and never calls an LLM.
+- **Grouping & Collapsing**: Blocked → In Progress → Scheduled → Done. Cardless sessions are hidden; Done and Scheduled are collapsed by default, expand automatically when you view a session in that group, and can be toggled from the button above each group.
+- **CLI vs. Plugin**: The CLI script generates a static `BOARD.md` snapshot (ideal for Git commits or external tools); the plugin offers a live view that reads cards on open or session switch (15-second cache; the Refresh button bypasses it).
 
 ## Trigger Conditions
 
 - **Recap Card**: Updated automatically after every substantive response with no pop-ups or inline text. Silently skipped for greetings, simple confirmations, intermediate turns of an ongoing task, or when explicitly omitted by the user.
-- **Board**: The sidebar plugin refreshes automatically when opened. The `BOARD.md` snapshot script is only triggered on demand when you ask for a global overview (e.g., *"What am I working on?"*, *"Show all sessions"*, or *"Open the board"*). It does not run as a background daemon or on every turn.
+- **Board**: The sidebar plugin reads cards when opened or when you switch sessions (15-second cache). The `BOARD.md` snapshot script is only triggered on demand when you ask for a global overview (e.g., *"What am I working on?"*, *"Show all sessions"*, or *"Open the board"*). It does not run as a background daemon or on every turn.
 
 ## Installation
 
@@ -144,7 +145,7 @@ The script copies `SKILL.md`, `references/`, and `scripts/` to `~/.dsh/skills/co
 
 1. Start a new session and complete a substantive task.
 2. Verify that `.context-recap/<session-id>.md` is created with valid frontmatter, while the chat response remains clean with no sidebar pop-up.
-3. Ask the assistant for a global overview to verify `.context-recap/BOARD.md` generation, or refresh DSH and check the **Board** tab in the right sidebar if using the plugin.
+3. Ask the assistant for a global overview to verify `.context-recap/BOARD.md` generation, or refresh DSH—if the plugin is installed, the **Board** tab opens automatically in the right sidebar.
 
 ## Architecture & Wiring
 
@@ -172,7 +173,7 @@ The global instruction block is bounded by `<!-- context-recap:begin -->` and `<
   $env:ELECTRON_RUN_AS_NODE='1'; & $env:DSH_NODE_EXECUTABLE <path-to-board.mjs>
   ```
 
-- **Workspace Metadata**: Reads `~/.dsh/storages/workspace.json` (supports both `tables.workspaces` and `global.workspaces` schemas). Outside DSH or if the file is unreadable, board aggregation is disabled while card creation continues normally.
+- **Workspace Metadata**: `board.mjs` reads `~/.dsh/storages/workspace.json` (supports both `tables.workspaces` and `global.workspaces` schemas). If the file is missing or unreadable, the script exits with an error message (`找不到 …`); card creation is unaffected. Use `--home PATH` to point at the correct DSH data directory.
 
 - **Read-Only Workspaces**: If the workspace rejects file writes, the model briefly notes this in the response without retrying in a loop.
 
@@ -199,7 +200,7 @@ package.json                Plugin manifest (bundle patch, client entry, exports
 index.js                    Host entry: registers embedded skill and system prompt rule
 client.js                   Client entry: right-sidebar "Board" UI tab
 cordis.patch.yml            Cordis profile patch for mounting the plugin
-locale/{zh,en}.json         Localization strings (Chinese & English)
+locale/{zh,en}.json         Plugin name, description, and detail entry (panel UI strings live in client.js)
 icon.svg                    Plugin icon
 skill/SKILL.md              Embedded skill definition bundled with the plugin
 docs/                       Detailed architecture notes (DETAIL.md)
@@ -229,7 +230,9 @@ README.zh-CN.md             Simplified Chinese documentation
 - **`v0.4.0`**: Restored file-based recaps (`.context-recap/<session-id>.md`) opened via DSH's built-in `sidebar_open` tool, keeping chat bodies clean; added shell, sidebar, and read-only fallbacks.
 - **`v0.5.0`**: Added YAML frontmatter (`title`, `status`, `updated`, `next`, `blocked_on`) and incremental updates; introduced `scripts/board.mjs` to aggregate unarchived sessions into `BOARD.md`; updated installers to bundle `scripts/`.
 - **`v0.6.0`**: Made the board the sole UI surface—disabled automatic sidebar pop-ups and inline recaps; condensed card bodies to ≤ 10 lines; collapsed empty/single-message sessions by default (`--all` to expand); shipped the persistent sidebar board plugin.
-- **`v0.6.1`**: Finalized board UI and interactions—dot-and-rail layout, status gradient rows, active session spinners, double-click navigation, current-session highlight, persistent collapsible "Done" section, and hiding cardless sessions.
+- **`v0.6.1`**: Finalized board UI and interactions—dot-and-rail layout, status gradient rows, active session spinners, double-click navigation, current-session highlight, collapsible "Done" section, and hiding cardless sessions.
+- **`v0.6.2`**: Switched In Progress to emerald `#12aa52`; made the Done section follow the current session (collapsed while viewing an in-progress session, expanded for a done session) and removed persistence/cross-instance sync; dropped the inline status label on done rows.
+- **`v0.6.3`**: Added the Scheduled group (light cyan `#66b3c0`, collapsed by default, auto-expanded when viewing a scheduled session); redesigned the plugin icon (dot-and-rail timeline); fixed the Done section incorrectly expanding when opening a scheduled session.
 - **`v0.7.0`**: Made the plugin self-contained—registered `skill/SKILL.md` via `ctx.skills.register` and injected the closing rule via `ctx.systemPrompt.section` (auto-skipped if `AGENTS.md` block exists), making file installation optional.
 - **`v0.8.0`**: Promoted the repository root to a plugin bundle via root `package.json`, allowing direct installation via repository URL without subdirectory paths.
 

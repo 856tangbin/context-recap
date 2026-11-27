@@ -75,7 +75,7 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 1. 读取 `~/.dsh/storages/workspace.json`，筛选出所有**未归档**会话（排除 `archivedSessionIds`）；
 2. 扫描各工作区下的 `<workspace.path>\.context-recap\<会话标识>.md` 卡片；
 3. 按 `⛔ 阻塞 → ▶ 进行中（按 updated 倒序，超 3 天未更新标记「已 N 天未动」）→ ⏸ 已完成未归档 → ❓ 缺卡片` 分组排序；
-4. 生成 `<当前目录>\.context-recap\BOARD.md` 并输出内容，随后调用 `sidebar_open` 在侧边栏打开（标题为「会话看板」）。
+4. 生成 `<当前目录>\.context-recap\BOARD.md` 并输出内容。脚本本身不打开侧边栏；需要时由 Agent 再调用 `sidebar_open` 显示（标题为「会话看板」）。
 
 **常用参数：**
 
@@ -94,14 +94,15 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 本仓库根目录本身即为一个 DSH 插件包（Bundle），安装后可在右侧栏提供实时交互看板：
 
 - **安装**：打开 DSH 的 **Plugins** 页面 → 点击 **Add plugin**，填入仓库地址 `https://github.com/856tangbin/context-recap`（或选择本地仓库根目录），安装后刷新页面即可；也可通过 `plugin_manager` 调用 `install_bundle` 安装。
-- **使用**：打开右侧栏 → 切换至「看板」标签页。双击任意卡片可直接跳转至对应会话，点击右上角按钮可手动刷新。
-- **数据源**：与 `board.mjs` 完全同源（读取 `.context-recap/<会话标识>.md` 卡片与 `~/.dsh/storages/workspace.json` 归档记录），不写入文件，也不调用 LLM。
-- **对比取舍**：CLI 脚本适合生成静态 `BOARD.md` 快照（便于 Git 提交或外部工具读取）；插件则提供常驻实时视图，每次打开自动刷新。
+- **使用**：进入会话时右侧栏会自动切到「看板」；若已打开其它文件标签，看板会被置前。双击任意卡片跳转对应会话，右上角「刷新」强制重读。
+- **数据源**：与 `board.mjs` 同源——读取各工作区的 `.context-recap/<会话标识>.md`，并通过 DSH 工作区注册表（`useWorkspaces()` 的 `sessionIds` 与 `archivedSessionIds`）判断未归档；不直接读 `workspace.json`，不写文件，也不调用 LLM。
+- **分组与折叠**：阻塞 → 进行中 → 定时任务 → 已完成；没有卡片的会话不展示；已完成与定时任务默认折叠，打开对应会话时自动展开，也可点组上方按钮切换。
+- **对比取舍**：CLI 脚本适合生成静态 `BOARD.md` 快照（便于 Git 提交或外部工具读取）；插件提供常驻视图，打开或切换会话时读取卡片（缓存 15 秒，刷新按钮强制重读）。
 
 ## 触发条件
 
 - **摘要卡片**：默认在每次实质性回答结束时自动更新，**不弹侧边栏、正文不输出摘要**。遇到纯寒暄、单步确认、尚未收尾的中间步骤，或用户明确要求省略时，静默跳过且不做额外说明。
-- **全局看板**：侧边栏插件打开即自动读取最新状态；`BOARD.md` 快照脚本仅在用户主动询问全局进度（如「我现在都在忙什么」「查看所有会话」「打开全局看板」）时按需执行，不作为后台常驻进程，也不会每轮运行。
+- **全局看板**：侧边栏插件在打开或切换会话时读取卡片（缓存 15 秒）；`BOARD.md` 快照脚本仅在用户主动询问全局进度（如「我现在都在忙什么」「查看所有会话」「打开全局看板」）时按需执行，不作为后台常驻进程，也不会每轮运行。
 
 ## 安装
 
@@ -172,7 +173,7 @@ sh install.sh --global-instruction
   $env:ELECTRON_RUN_AS_NODE='1'; & $env:DSH_NODE_EXECUTABLE <board.mjs 的路径>
   ```
 
-- **工作区元数据**：看板读取 `~/.dsh/storages/workspace.json`（兼容 `tables.workspaces` 与 `global.workspaces` 两种数据结构）。在非 DSH 环境或文件不可读时，看板功能自动降级关闭，仅保留单会话卡片写入功能。
+- **工作区元数据**：`board.mjs` 读取 `~/.dsh/storages/workspace.json`（兼容 `tables.workspaces` 与 `global.workspaces` 两种数据结构）。文件缺失或不可读时脚本会带错误信息退出（`找不到 …`），卡片写入不受影响；可改用 `--home PATH` 指向正确的 DSH 数据目录。
 
 - **只读工作区处理**：若当前工作区不可写（如只读权限或沙箱拦截），模型仅在回复中简短提示一次，不会陷入死循环重试。
 
@@ -200,7 +201,7 @@ package.json                插件清单：声明 bundle patch、client 入口�
 index.js                    Host 端入口：注册内嵌技能与系统提示收尾规则
 client.js                   Client 端入口：渲染右侧栏「看板」页面
 cordis.patch.yml            将插件挂载至 Cordis profile 的配置文件
-locale/{zh,en}.json         中英文双语插件名称、描述及界面文案
+locale/{zh,en}.json         插件名称、描述与详情入口（面板界面文案在 client.js 中）
 icon.svg                    插件图标
 skill/SKILL.md              内嵌版技能定义（供插件注册使用）
 docs/                       详细架构文档（DETAIL.md）与插件技术说明
@@ -230,7 +231,9 @@ README.zh-CN.md             简体中文文档
 - **`v0.4.0`**：恢复文件写入方案（`.context-recap/<会话标识>.md`），改用 DSH 内置 `sidebar_open` 展示以保持回答正文纯净，并补充 Shell、侧边栏及只读工作区的降级策略。
 - **`v0.5.0`**：为卡片引入 YAML frontmatter（`title` / `status` / `updated` / `next` / `blocked_on`）并支持增量更新；新增 `scripts/board.mjs` 聚合未归档会话生成 `BOARD.md` 看板（兼容解析旧版卡片）；安装脚本同步打包 `scripts/`。
 - **`v0.6.0`**：确立看板为唯一展示界面——取消自动弹出侧边栏与正文摘要；卡片正文精简为「目标 / 进度 / 下一步」三段（10 行以内）；默认折叠空会话与单轮会话（支持 `--all` 展开）；随仓库发布右侧栏常驻看板插件。
-- **`v0.6.1`**：完善看板视觉与交互——点线时间轴列表、进行中（绿）/ 已完成（灰）渐变卡片底色、运行中状态动画、双击跳转会话、当前会话高亮、「已完成」分组默认折叠并记忆展开状态、隐藏无卡片会话。
+- **`v0.6.1`**：完善看板视觉与交互——点线时间轴列表、进行中（绿）/ 已完成（灰）渐变卡片底色、运行中状态动画、双击跳转会话、当前会话高亮、「已完成」分组可折叠、隐藏无卡片会话。
+- **`v0.6.2`**：进行中改为翠绿 `#12aa52`；已完成组的折叠改为跟随当前会话（看进行中折叠、看已完成自动展开，去掉持久化与跨实例同步）；移除已完成行内的状态标签。
+- **`v0.6.3`**：新增「定时任务」分组（浅青 `#66b3c0`，默认折叠、进入定时会话自动展开）；重新设计插件图标（点线时间轴）；修复打开定时会话时已完成组被误展开的问题。
 - **`v0.7.0`**：实现插件自包含——通过 `ctx.skills.register` 注册 `skill/SKILL.md`，通过 `ctx.systemPrompt.section` 注入收尾规则（检测到 `AGENTS.md` 区块时自动跳过），实现单插件开箱即用，文件技能与安装脚本转为可选项。
 - **`v0.8.0`**：将插件升级至仓库根目录——通过根目录 `package.json` 声明 bundle，支持在 `Add plugin` 中直接填写仓库地址安装，无需指定子目录。
 
