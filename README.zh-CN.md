@@ -97,6 +97,7 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 - **使用**：进入会话时右侧栏会自动切到「看板」；若已打开其它文件标签，看板会被置前。双击任意卡片跳转对应会话，右上角「刷新」强制重读。
 - **数据源**：与 `board.mjs` 同源——读取各工作区的 `.context-recap/<会话标识>.md`，并通过 DSH 工作区注册表（`useWorkspaces()` 的 `sessionIds` 与 `archivedSessionIds`）判断未归档；不直接读 `workspace.json`，不写文件，也不调用 LLM。
 - **分组与折叠**：阻塞 → 进行中 → 定时任务 → 已完成；没有卡片的会话不展示；已完成与定时任务默认折叠，打开对应会话时自动展开，也可点组上方按钮切换。
+- **索引分发**：仓库内 `market/index.json` 是 format 1 插件索引，托管到任意 HTTPS 地址后，在 **Plugins → Discover → Add index source** 填入该 URL 即可分发给他人（详见 `market/README.md`）。
 - **对比取舍**：CLI 脚本适合生成静态 `BOARD.md` 快照（便于 Git 提交或外部工具读取）；插件提供常驻视图，打开或切换会话时读取卡片（缓存 15 秒，刷新按钮强制重读）。
 
 ## 触发条件

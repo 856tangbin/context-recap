@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "title": {
+    "en": "context-recap plugins",
+    "zh": "context-recap 插件索引"
+  },
+  "description": {
+    "en": "Session recap cards plus a right-sidebar board for DeepSeek Harness.",
+    "zh": "为 DeepSeek Harness 提供会话卡片与右侧栏看板。"
+  },
+  "plugins": [
+    {
+      "name": "context-recap",
+      "title": {
+        "en": "Context Recap Board",
+        "zh": "会话看板"
+      },
+      "description": {
+        "en": "Writes a structured recap card at the end of each substantive turn, and aggregates every unarchived session into a right-sidebar board.",
+        "zh": "在每次实质性回答结束时写入结构化卡片，并把所有未归档会话聚合到右侧栏看板。"
+      },
+      "icon": "./icon.svg",
+      "author": "856tangbin",
+      "homepage": "https://github.com/856tangbin/context-recap",
+      "repository": {
+        "url": "https://github.com/856tangbin/context-recap"
+      },
+      "versions": [
+        {
+          "version": "0.8.0",
+          "publishTimestamp": "2026-11-27T12:16:20Z",
+          "source": {
+            "type": "git",
+            "url": "https://github.com/856tangbin/context-recap.git",
+            "commit": "c199b0a768962640f649c176cee020886176807d"
+          }
+        }
+      ]
+    }
+  ]
+}

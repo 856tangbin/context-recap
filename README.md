@@ -97,6 +97,7 @@ This repository doubles as a DSH plugin bundle (located at the repository root) 
 - **Usage**: The **Board** tab opens automatically when you enter a session; if another file tab is open, the board is brought to the front. Double-click any card to jump to that session, or click **Refresh** in the top-right corner to force a reread.
 - **Data Source**: Same source as `board.mjs`—reads `.context-recap/<session-id>.md` from every workspace and uses the DSH workspace registry (`useWorkspaces()` → `sessionIds` and `archivedSessionIds`) to decide what is unarchived. It does not read `workspace.json` directly, never writes files, and never calls an LLM.
 - **Grouping & Collapsing**: Blocked → In Progress → Scheduled → Done. Cardless sessions are hidden; Done and Scheduled are collapsed by default, expand automatically when you view a session in that group, and can be toggled from the button above each group.
+- **Distribution via Index**: `market/index.json` is a format-1 plugin index. Host it at any HTTPS URL and others can add it via **Plugins → Discover → Add index source** (see `market/README.md`).
 - **CLI vs. Plugin**: The CLI script generates a static `BOARD.md` snapshot (ideal for Git commits or external tools); the plugin offers a live view that reads cards on open or session switch (15-second cache; the Refresh button bypasses it).
 
 ## Trigger Conditions
