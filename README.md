@@ -10,6 +10,12 @@ These cards serve as the data source for the task board and remain **invisible d
 
 Each card includes YAML frontmatter so recaps can be aggregated automatically. Running `scripts/board.mjs` merges all cards from **unarchived** sessions into `.context-recap/BOARD.md`, sorted by **Blocked → In Progress → Done → Missing**. Both cards and boards live locally on disk, consuming zero model context tokens.
 
+## Preview
+
+<img src="docs/images/board.png" width="420" alt="The right-sidebar board, grouped by status">
+
+*Illustrative mock of the right-sidebar board — the session data shown is synthetic.*
+
 ## How It Works
 
 At the end of every substantive response, the skill performs two actions:
@@ -41,6 +47,10 @@ What needs to be achieved and the criteria for completion.
 ## Next step
 One or two concrete actions.
 ````
+
+A card as it appears in the editor — frontmatter on top, three short sections below:
+
+![Recap card file](docs/images/card.png)
 
 | Field        | Required | Description                                                  |
 | ------------ | -------- | ------------------------------------------------------------ |
@@ -76,6 +86,8 @@ The script executes four steps locally without any LLM calls:
 2. Scans `<workspace.path>\.context-recap\<session-id>.md` across workspaces for recap cards.
 3. Groups and sorts items: `⛔ Blocked → ▶ In Progress (by updated time; tagged "Idle for N days" after 3 days) → ⏸ Done (unarchived) → ❓ Missing Card`.
 4. Writes `<cwd>\.context-recap\BOARD.md` and prints the output. The script never opens the sidebar itself; the agent calls `sidebar_open` when a visible board is wanted.
+
+![CLI snapshot](docs/images/cli.png)
 
 **CLI Options:**
 
@@ -205,6 +217,7 @@ locale/{zh,en}.json         Plugin name, description, and detail entry (panel UI
 icon.svg                    Plugin icon
 skill/SKILL.md              Embedded skill definition bundled with the plugin
 docs/                       Detailed architecture notes (DETAIL.md)
+docs/images/                Preview images used by this README (synthetic renders, no real session data)
 SKILL.md                    Standalone file skill definition
 AGENTS.md.template          Global/project instruction snippet
 references/recap-format.md  Card templates, examples, and legacy card compatibility notes

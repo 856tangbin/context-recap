@@ -10,6 +10,12 @@
 
 卡片顶部的 frontmatter 使所有摘要支持自动聚合：按需运行 `scripts/board.mjs`，即可将全部**未归档**会话的卡片汇总生成 `.context-recap/BOARD.md` 全局看板，并按「阻塞 → 进行中 → 已完成 → 缺卡片」分组排序，让你一眼掌握当前并行推进的所有任务。卡片与看板均保存在本地磁盘，**不占用任何模型上下文（Token）**。
 
+## 预览
+
+<img src="docs/images/board.png" width="420" alt="右侧栏看板，按状态分组">
+
+*右侧栏看板示意图 —— 图中会话数据为合成示例，非真实工作区截图。*
+
 ## 工作原理
 
 每次实质性回答结束时，技能会自动执行以下两步：
@@ -41,6 +47,10 @@ blocked_on:
 ## 下一步
 一到两条具体可执行动作。
 ````
+
+卡片在编辑器里长这样 —— 顶部 frontmatter，下面三段正文：
+
+![卡片文件](docs/images/card.png)
 
 | 字段         | 必填 | 说明                                                         |
 | ------------ | ---- | ------------------------------------------------------------ |
@@ -76,6 +86,8 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 2. 扫描各工作区下的 `<workspace.path>\.context-recap\<会话标识>.md` 卡片；
 3. 按 `⛔ 阻塞 → ▶ 进行中（按 updated 倒序，超 3 天未更新标记「已 N 天未动」）→ ⏸ 已完成未归档 → ❓ 缺卡片` 分组排序；
 4. 生成 `<当前目录>\.context-recap\BOARD.md` 并输出内容。脚本本身不打开侧边栏；需要时由 Agent 再调用 `sidebar_open` 显示（标题为「会话看板」）。
+
+![命令行快照](docs/images/cli.png)
 
 **常用参数：**
 
@@ -206,6 +218,7 @@ locale/{zh,en}.json         插件名称、描述与详情入口（面板界面�
 icon.svg                    插件图标
 skill/SKILL.md              内嵌版技能定义（供插件注册使用）
 docs/                       详细架构文档（DETAIL.md）与插件技术说明
+docs/images/                本 README 使用的示意图（合成渲染，不含真实会话数据）
 SKILL.md                    独立文件技能定义
 AGENTS.md.template          全局 / 项目级指令模板
 references/recap-format.md  卡片模板、正反例及旧版卡片兼容说明
