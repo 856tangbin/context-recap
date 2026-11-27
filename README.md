@@ -92,12 +92,13 @@ one-message Sessions are folded into a summary line by default), `--json`, `--no
 Sessions without a card get no invented summary: the board falls back to the session log's mtime for
 activity and flags them as "go write one there".
 
-### Optional: persistent board in the right sidebar
+### Board in the right sidebar (plugin, shipped in this repository)
 
-A companion plugin, `context-recap-board`, renders the same cards as a persistent tab in the right
-sidebar (guide page → "Board"). It ships in this repository under `plugin/`; install it with
-`plugin_manager` → `install_bundle` pointing at that directory, then refresh the page.
+The persistent board is a plugin provided by the repository root — the root **is** the bundle:
 
+- Install: Plugins page → **Add plugin** with `https://github.com/856tangbin/context-recap`, or point it
+  at a local clone. `plugin_manager` → `install_bundle` works the same way. Refresh the page afterwards.
+- Use: right sidebar → guide page "Board" → double-click a card to open that session; refresh top right.
 - Same data source as `board.mjs`: `.context-recap/<session-id>.md` cards plus the archived set in
   `~/.dsh/storages/workspace.json`; no file writes, no LLM calls.
 - The script produces a `BOARD.md` snapshot (committable, consumable by other tools); the plugin is a
@@ -116,12 +117,13 @@ sidebar (guide page → "Board"). It ships in this repository under `plugin/`; i
 
 ### Option 0: plugin only (simplest)
 
-In DSH, install `context-recap/plugin` as a local bundle from the Plugins page (**Add plugin**), or
-point `plugin_manager` `install_bundle` at it:
+Install the repository itself as a bundle from the Plugins page (**Add plugin** → repo URL or a local
+clone), or point `plugin_manager` `install_bundle` at the repository root:
 
 ```powershell
 git clone https://github.com/856tangbin/context-recap.git
-# then pick context-recap\plugin in the Plugins page
+# then Add plugin: https://github.com/856tangbin/context-recap
+# or pick the local context-recap directory (the root is the bundle)
 ```
 
 The bundle carries the skill (`skill/SKILL.md`) and the closing rule (a system-prompt section), so no
@@ -165,7 +167,7 @@ The behaviour can be provided by three interchangeable carriers:
 
 | Component | Location | Responsibility |
 |---|---|---|
-| Plugin bundle (recommended) | `plugin/`, installed via `install_bundle` | Right-sidebar "Board" tab; the Host half registers the embedded skill and the closing-rule prompt section |
+| Plugin bundle (recommended) | Repository root, installed via `install_bundle` or Add plugin | Right-sidebar "Board" tab; the Host half registers the embedded skill and the closing-rule prompt section |
 | File skill | `~/.dsh/skills/context-recap/SKILL.md` | Defines the steps, the card format, the board command and the boundaries |
 | Global instruction | Marked block in `~/.dsh/AGENTS.md` | Declares the behaviour as default and guarantees per-turn activation |
 
@@ -224,11 +226,18 @@ The card itself never calls `sidebar_open`; that tool is used only when generati
 ## Repository Layout
 
 ```
+package.json                Plugin manifest: bundle patch, client entry, exports, files whitelist
+index.js                    Host half: registers the embedded skill and the prompt section
+client.js                   Right-sidebar "Board" page (slot + sidebar tab)
+cordis.patch.yml            Patch that mounts the plugin into the profile
+locale/{zh,en}.json         Plugin title, description and UI strings
+icon.svg                    Plugin icon
+skill/SKILL.md              Embedded skill body (registered by the plugin)
+docs/                       DETAIL.md and plugin notes
 SKILL.md                    Skill body: steps, card format, board command, boundaries
 AGENTS.md.template          Global instruction fragment: default behaviour and board trigger
 references/recap-format.md  Card template, worked examples, legacy-card notes
 scripts/board.mjs           Aggregator: unarchived sessions → cards → BOARD.md
-plugin/                     Self-contained bundle: board tab + embedded skill and prompt rule
 install.ps1                 Windows installer
 install.sh                  macOS / Linux installer
 README.md                   English documentation (default)
@@ -263,14 +272,16 @@ README.zh-CN.md             Simplified Chinese documentation
 - `v0.6.0`: the board became the only surface — cards no longer pop the sidebar and the body no longer
   restates the recap; bodies shrank to objective / progress / next step in 10 lines; empty and
   one-message sessions are folded by default (`--all` expands them); the persistent right-sidebar
-  board plugin now ships in `plugin/`.
+  board plugin ships with the repository.
 - `v0.6.1`: board visuals and interaction finalized — dot-and-rail list, green doing / gray done
   gradient rows, spinner for running sessions, double-click to open, current-session highlight;
   the done section collapses by default with its toggle above the group and keeps its state across
   session switches and reloads; sessions without a card are no longer shown.
-- `v0.7.0`: the bundle became self-contained — `plugin/skill/SKILL.md` is registered as a runtime skill via
+- `v0.7.0`: the bundle became self-contained — `skill/SKILL.md` is registered as a runtime skill via
   `ctx.skills.register`, and the closing rule is injected with `ctx.systemPrompt.section` (skipped when the
   AGENTS.md block is present). One plugin install is enough; the file skill and installers became optional.
+- `v0.8.0`: the bundle moved to the repository root — the root `package.json` declares it, so
+  **Add plugin** accepts the repository URL directly; no subdirectory argument needed.
 
 ## License
 

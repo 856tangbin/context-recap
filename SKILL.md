@@ -112,9 +112,9 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 
 ### 常驻看板插件（随本仓库分发）
 
-插件代码在本仓库 `plugin/` 目录。装了之后右侧栏引导页有「看板」tab，直接读同一套卡片渲染成常驻视图，不必跑脚本：
+本仓库根目录本身就是一个插件 bundle。装了之后右侧栏引导页有「看板」tab，直接读同一套卡片渲染成常驻视图，不必跑脚本：
 
-- 安装：`plugin_manager` 的 `install_bundle`，target 填 `plugin/` 的绝对路径；安装后刷新页面。
+- 安装：Plugins 页 **Add plugin** 填 `https://github.com/856tangbin/context-recap`，或选本地仓库根目录；也可用 `plugin_manager` 的 `install_bundle` 指向仓库根。安装后刷新页面。
 - 插件自带技能与收尾规则（内嵌 `skill/SKILL.md` + 系统提示段），只装插件也能用，不必再跑 install.ps1。
 - 看板里无卡片的会话不展示；已完成、定时任务默认折叠，打开对应会话时自动展开。
 - 两者数据一致：脚本产出 `BOARD.md` 快照，插件是常驻视图。

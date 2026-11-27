@@ -16,7 +16,7 @@
  * the guide glyph mirrors it.
  */
 window.__ModuleLoader__.load({
-  id: '@local/context-recap-board',
+  id: 'context-recap',
   factory(require) {
     const React = require('react')
     const h = React.createElement

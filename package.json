@@ -1,0 +1,46 @@
+{
+  "name": "context-recap",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "description": "Session recap cards and a live right-sidebar board for DeepSeek Harness: one plugin, skill included.",
+  "license": "MIT",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "skill",
+    "icon.svg",
+    "SKILL.md",
+    "references",
+    "scripts",
+    "install.ps1",
+    "install.sh",
+    "AGENTS.md.template",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

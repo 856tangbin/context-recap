@@ -92,12 +92,13 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 缺卡片的会话不会凭空编造摘要：看板按会话日志 mtime 兜底活跃度，并提示「去那个会话补一份」。
 空会话（0 条用户消息）和只有一两句话的会话（≤1 条）默认折叠成一行统计，不占「缺卡片」的位置。
 
-### 右侧栏常驻看板（可选插件）
+### 右侧栏常驻看板（插件，随仓库分发）
 
-想让看板常驻在右侧栏，可以安装配套插件 `context-recap-board`（随本仓库分发，代码在 `plugin/` 目录）：
+看板常驻在右侧栏，由本仓库根目录的 `context-recap` 插件提供（仓库根就是插件包，不必再找子目录）：
 
-- 安装：`plugin_manager` 的 `install_bundle`，target 填插件目录的绝对路径；安装后刷新页面。
-- 使用：右侧栏 → 引导页「看板」→ 点卡片跳到对应会话，右上角刷新。
+- 安装：DSH 的 Plugins 页 **Add plugin** 填仓库地址 `https://github.com/856tangbin/context-recap`，
+  或指向本地仓库根目录；也可用 `plugin_manager` 的 `install_bundle`。安装后刷新页面。
+- 使用：右侧栏 → 引导页「看板」→ 双击卡片跳到对应会话，右上角刷新。
 - 数据：与 `board.mjs` 同源 —— 读 `.context-recap/<会话 id>.md` 卡片加 `~/.dsh/storages/workspace.json`
   的归档集合；不写文件、不调 LLM。
 - 取舍：脚本产出 `BOARD.md` 快照（可提交、可被其它工具读取）；插件是常驻视图（打开即刷新）。
@@ -113,12 +114,13 @@ node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 
 ### 方式零：只装插件（最简）
 
-在 DSH 的 Plugins 页用 **Add plugin** 选本地目录，或用 `plugin_manager` 的 `install_bundle`
-指向 `context-recap/plugin`：
+在 DSH 的 Plugins 页用 **Add plugin** 填仓库地址，或选本地仓库根目录；也可用 `plugin_manager` 的
+`install_bundle` 指向仓库根：
 
 ```powershell
 git clone https://github.com/856tangbin/context-recap.git
-# 然后在 Plugins 页选择 context-recap\plugin 目录
+# 然后在 Plugins 页 Add plugin：https://github.com/856tangbin/context-recap
+# 或选择本地的 context-recap 目录（仓库根就是一个 bundle）
 ```
 
 插件自带技能（`skill/SKILL.md`）与收尾规则（系统提示段），启用后无需再跑安装脚本、
@@ -162,7 +164,7 @@ sh install.sh --global-instruction
 
 | 组件 | 载体 | 职责 |
 |---|---|---|
-| 插件 bundle（推荐） | `plugin/`，经 `install_bundle` 安装 | 右侧栏「看板」tab；Host 侧注册内嵌技能与收尾提示段 |
+| 插件 bundle（推荐） | 仓库根目录（`install_bundle` 或 Plugins → Add plugin） | 右侧栏「看板」tab；Host 侧注册内嵌技能与收尾提示段 |
 | 文件技能 | `~/.dsh/skills/context-recap/SKILL.md` | 定义执行步骤、卡片格式、看板命令与边界 |
 | 全局指令 | `~/.dsh/AGENTS.md` 中的标记区块 | 将该行为声明为默认行为，保证逐轮生效 |
 
@@ -209,11 +211,18 @@ sh install.sh --global-instruction
 ## 目录结构
 
 ```
+package.json                插件清单：bundle patch、client 入口、导出与文件白名单
+index.js                    Host 半边：注册内嵌技能与收尾提示段
+client.js                   右侧栏「看板」页面（slot + 侧栏 tab）
+cordis.patch.yml            把插件挂进 profile 的 patch
+locale/{zh,en}.json         插件名称、描述与界面文案
+icon.svg                    插件图标
+skill/SKILL.md              内嵌版技能正文（插件注册用）
+docs/                       DETAIL.md 与插件技术说明
 SKILL.md                    技能本体：步骤、卡片格式、看板命令、边界
 AGENTS.md.template          全局指令片段：声明默认行为与看板触发
 references/recap-format.md  卡片模板与正反例、旧卡片兼容说明
 scripts/board.mjs           聚合脚本：读未归档会话 → 扫卡片 → 生成 BOARD.md
-plugin/                     自包含插件：右侧栏看板 + 内嵌技能与收尾提示
 install.ps1                 Windows 安装脚本
 install.sh                  macOS / Linux 安装脚本
 README.md                   英文文档
@@ -243,13 +252,15 @@ README.zh-CN.md             中文文档（默认展示）
   旧卡片自动回捞状态）；安装脚本改为同时复制 `scripts/`。
 - `v0.6.0`：看板升级为唯一展示面 —— 卡片不再弹侧边栏、正文不再复述摘要；正文压缩为
   目标 / 进度 / 下一步三段、10 行以内；空会话与只有一两句话的会话默认折叠（`--all` 展开）；
-  配套右侧栏常驻看板插件并入 `plugin/`，随仓库分发。
+  右侧栏常驻看板插件随仓库分发。
 - `v0.6.1`：看板视觉与交互定稿 —— 点线签列表、进行中绿 / 已完成灰的渐变底、运行中转环、
   双击打开、当前会话高亮；已完成默认折叠且切换按钮置于组头，展开状态跨会话与刷新保持；
   无卡片的会话不再展示。
-- `v0.7.0`：插件改为自包含 —— `plugin/skill/SKILL.md` 经 `ctx.skills.register` 注册为 runtime 技能，
+- `v0.7.0`：插件改为自包含 —— `skill/SKILL.md` 经 `ctx.skills.register` 注册为 runtime 技能，
   收尾规则改由 `ctx.systemPrompt.section` 注入（检测到 AGENTS.md 区块则跳过）；装一个插件即可，
-  文件技能与安装脚本降为可选；本机已按纯插件模式运行。
+  文件技能与安装脚本降为可选。
+- `v0.8.0`：插件升到仓库根 —— 根 `package.json` 声明 bundle，`Add plugin` 直接填仓库地址即可安装；
+  不再需要子目录参数。
 
 ## 许可
 
