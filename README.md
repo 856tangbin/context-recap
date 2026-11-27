@@ -2,32 +2,22 @@
 
 English | [简体中文](README.zh-CN.md)
 
-## Abstract
+## Overview
 
-`context-recap` is a lightweight skill for DSH (DeepSeek Harness). At the end of every substantive answer
-it writes a structured **card** for that turn — objective, progress, next action — to
-`.context-recap/<session-id>.md` in the workspace. The card is the board's data source and is **not shown
-separately**: no sidebar pop-up, and no recap text or receipt line in the answer body. Open the right-hand
-"Board" tab when you want to look.
+`context-recap` is a lightweight skill for DSH (DeepSeek Harness). At the end of every substantive response, it records a structured **recap card**—covering the objective, progress, and next steps—to `.context-recap/<session-id>.md` in your workspace. 
 
-The card's frontmatter makes recaps aggregatable: run `scripts/board.mjs` on demand and every card from
-every **unarchived** session is merged into `.context-recap/BOARD.md`, ordered
-blocked → in progress → done → missing, so the user can see at a glance what is actually in flight. Cards
-and boards live on disk and consume no model context.
+These cards serve as the data source for the task board and remain **invisible during chat**: no sidebar pop-ups, no inline recap blocks, and no confirmation receipts in the response body. Whenever you want to check your progress, simply open the **Board** tab in the right sidebar.
+
+Each card includes YAML frontmatter so recaps can be aggregated automatically. Running `scripts/board.mjs` merges all cards from **unarchived** sessions into `.context-recap/BOARD.md`, sorted by **Blocked → In Progress → Done → Missing**. Both cards and boards live locally on disk, consuming zero model context tokens.
 
 ## How It Works
 
-At the end of every substantive answer:
+At the end of every substantive response, the skill performs two actions:
 
-1. **Read the session id** — `DSH_SESSION_ID` (e.g. `session-85a54419-3338-…`). Read it once per
-   session and remember it; fall back to `_unknown.md` when it cannot be obtained.
-2. **Write the card** — `.context-recap/<session-id>.md` under the workspace root: frontmatter first,
-   then three sections in 10 lines or fewer. When the card already exists, update only the changed
-   fields and sections instead of rewriting the whole file. The path is fixed per session, so parallel
-   agents in one workspace never overwrite each other.
+1. **Retrieve the Session ID**: Reads `DSH_SESSION_ID` (e.g., `session-85a54419-3338-…`) once per session and caches it. Falls back to `_unknown.md` if unavailable.
+2. **Write the Recap Card**: Saves `.context-recap/<session-id>.md` under the workspace root with YAML frontmatter followed by three concise sections (10 lines or fewer). If the card already exists, only modified fields and sections are updated incrementally. Because paths are isolated by session ID, parallel agents in the same workspace never overwrite each other.
 
-**Do not show it**: no `sidebar_open`, no recap paste, no receipt line — writing the card already
-puts it on the board.
+**Zero UI Noise**: It never calls `sidebar_open` or appends recap text to the chat—writing the card automatically updates the board.
 
 ## Card Format
 
@@ -42,95 +32,92 @@ blocked_on:
 ---
 
 ## Objective
-What must be achieved, and what counts as done.
+What needs to be achieved and the criteria for completion.
 
 ## Progress
-- Done: key conclusions, with numbers, paths, file names.
-- Open / blocked: what is stuck, what is missing.
+- Done: Key outcomes with metrics, file paths, or error logs.
+- Open / Blocked: Remaining issues or current blockers.
 
 ## Next step
 One or two concrete actions.
 ````
 
-| Field | Required | Meaning |
-|---|---|---|
-| `session` | yes | session id, matching the file name |
-| `title` | yes | one-line title, ≤ 30 characters |
-| `status` | yes | `doing` / `blocked` / `done` (finished but session not archived) |
-| `updated` | yes | local time `YYYY-MM-DD HH:mm`; the board sorts by it |
-| `next` | no | one-line next action |
-| `blocked_on` | no | what blocks the work when `status: blocked` |
+| Field        | Required | Description                                                  |
+| ------------ | -------- | ------------------------------------------------------------ |
+| `session`    | Yes      | Session ID matching the filename.                            |
+| `title`      | Yes      | One-line summary (≤ 30 characters).                          |
+| `status`     | Yes      | `doing` (in progress), `blocked` (stuck), or `done` (finished, session unarchived). |
+| `updated`    | Yes      | Local timestamp (`YYYY-MM-DD HH:mm`), used for board sorting. |
+| `next`       | No       | One-line description of the next action.                     |
+| `blocked_on` | No       | Description of the blocker when `status: blocked`.           |
 
-Constraints:
+**Writing Constraints:**
 
-1. Body in Chinese in this project's default usage; 10 lines or fewer (frontmatter excluded);
-   add one `## Why` line only when the motivation is not obvious.
-2. State facts — numbers, paths, verbatim error text; no adjectives.
-3. The objective must be verifiable ("make X emit Y"), not vague ("do X well").
-4. Update incrementally when the card exists; write once — do not read the file back to verify.
+1. Keep the body to **10 lines or fewer** (excluding frontmatter). Add a single `## Why` line only if the motivation isn't self-evident. *(Note: Chinese is used by default in this project's prompt template.)*
+2. Stick strictly to facts—include concrete metrics, paths, and verbatim error messages; avoid subjective adjectives.
+3. Define verifiable objectives (e.g., *"Make X output Y"*) rather than vague goals (e.g., *"Improve X"*).
+4. Update existing cards incrementally; write once without reading the file back to verify.
 
 ## Board
 
-Cards sit in their own workspaces; the board flattens them. Command:
+Cards reside inside their respective workspaces; the board aggregates them into a unified view.
+
+### CLI Snapshot (`board.mjs`)
+
+Run the aggregation script on demand:
 
 ```powershell
 node "$env:USERPROFILE\.dsh\skills\context-recap\scripts\board.mjs"
 ```
 
-The script does four things, with no LLM calls:
+The script executes four steps locally without any LLM calls:
 
-1. reads `~/.dsh/storages/workspace.json` and takes the set of **unarchived** sessions
-   (everything outside `archivedSessionIds`);
-2. looks for `<workspace.path>\.context-recap\<session-id>.md` in each workspace;
-3. groups and sorts: `blocked → in progress (by updated, tagged "N days idle" past 3 days) → done (not archived) → missing card`;
-4. writes `<cwd>\.context-recap\BOARD.md`, prints it, and the caller opens it with `sidebar_open`.
+1. Reads `~/.dsh/storages/workspace.json` to collect all **unarchived** sessions (excluding `archivedSessionIds`).
+2. Scans `<workspace.path>\.context-recap\<session-id>.md` across workspaces for recap cards.
+3. Groups and sorts items: `⛔ Blocked → ▶ In Progress (by updated time; tagged "Idle for N days" after 3 days) → ⏸ Done (unarchived) → ❓ Missing Card`.
+4. Writes `<cwd>\.context-recap\BOARD.md`, prints the output, and opens it via `sidebar_open`.
 
-Options: `--all` (expand folded Sessions — older than 14 days without a card, empty Sessions, and
-one-message Sessions are folded into a summary line by default), `--json`, `--no-write`, `--days N`,
-`--missing-days N`, `--home PATH`, `--out PATH`.
+**CLI Options:**
 
-Sessions without a card get no invented summary: the board falls back to the session log's mtime for
-activity and flags them as "go write one there".
+| Option                          | Description                                                  |
+| ------------------------------- | ------------------------------------------------------------ |
+| `--all`                         | Expand collapsed sessions (by default, sessions older than 14 days without a card, empty sessions, and 1-message sessions are collapsed into a summary line). |
+| `--json`                        | Output raw JSON for scripting without writing a file.        |
+| `--no-write`                    | Print the board to stdout without writing `BOARD.md`.        |
+| `--days N` / `--missing-days N` | Customize thresholds for inactivity tagging and collapsing.  |
+| `--home PATH` / `--out PATH`    | Override the default `~/.dsh` directory or `BOARD.md` output path. |
 
-### Board in the right sidebar (plugin, shipped in this repository)
+*Note: For sessions missing a card, the board falls back to the session log's modification time (`mtime`) for activity tracking and prompts you to generate a card rather than fabricating a summary.*
 
-The persistent board is a plugin provided by the repository root — the root **is** the bundle:
+### Right-Sidebar Persistent Board (Built-in Plugin)
 
-- Install: Plugins page → **Add plugin** with `https://github.com/856tangbin/context-recap`, or point it
-  at a local clone. `plugin_manager` → `install_bundle` works the same way. Refresh the page afterwards.
-- Use: right sidebar → guide page "Board" → double-click a card to open that session; refresh top right.
-- Same data source as `board.mjs`: `.context-recap/<session-id>.md` cards plus the archived set in
-  `~/.dsh/storages/workspace.json`; no file writes, no LLM calls.
-- The script produces a `BOARD.md` snapshot (committable, consumable by other tools); the plugin is a
-  live view that recomputes on open.
+This repository doubles as a DSH plugin bundle (located at the repository root) that provides a live right-sidebar board:
+
+- **Install**: Open DSH **Plugins** → **Add plugin**, enter `https://github.com/856tangbin/context-recap` (or select a local clone), and refresh the page. Alternatively, use `plugin_manager` → `install_bundle`.
+- **Usage**: Open the right sidebar → **Board** tab. Double-click any card to jump directly to that session, or click refresh in the top-right corner.
+- **Data Source**: Reads the exact same `.context-recap/<session-id>.md` cards and `~/.dsh/storages/workspace.json` archive list as `board.mjs`, with zero file writes or LLM calls.
+- **CLI vs. Plugin**: The CLI script generates a static `BOARD.md` snapshot (ideal for Git commits or external tools), while the plugin offers a live interactive view that refreshes on open.
 
 ## Trigger Conditions
 
-- **Card**: updated by default at the end of every substantive answer — no sidebar pop-up, no recap text
-  in the body. Skipped without comment for greetings, single-step confirmations, and intermediate turns
-  of an unfinished task. The user opens the sidebar "Board" to inspect it mid-task.
-- **Board**: the plugin tab is live and reads on open; generate the `BOARD.md` snapshot on demand only —
-  when the user asks "what am I working on / all sessions / global / board", or when several parallel
-  sessions need summarising. It is not a daemon and is not run every turn.
+- **Recap Card**: Updated automatically after every substantive response with no pop-ups or inline text. Silently skipped for greetings, simple confirmations, intermediate turns of an ongoing task, or when explicitly omitted by the user.
+- **Board**: The sidebar plugin refreshes automatically when opened. The `BOARD.md` snapshot script is only triggered on demand when you ask for a global overview (e.g., *"What am I working on?"*, *"Show all sessions"*, or *"Open the board"*). It does not run as a background daemon or on every turn.
 
 ## Installation
 
-### Option 0: plugin only (simplest)
+### Option 0: Plugin Only (Recommended & Simplest)
 
-Install the repository itself as a bundle from the Plugins page (**Add plugin** → repo URL or a local
-clone), or point `plugin_manager` `install_bundle` at the repository root:
+Install the repository directly as a plugin bundle via the DSH **Plugins** page (**Add plugin** → repository URL or local path) or `plugin_manager`:
 
 ```powershell
 git clone https://github.com/856tangbin/context-recap.git
-# then Add plugin: https://github.com/856tangbin/context-recap
-# or pick the local context-recap directory (the root is the bundle)
+# In DSH Plugins page, click "Add plugin" and enter:
+# https://github.com/856tangbin/context-recap (or select the local folder)
 ```
 
-The bundle carries the skill (`skill/SKILL.md`) and the closing rule (a system-prompt section), so no
-install script is needed and `~/.dsh/AGENTS.md` is left untouched. The embedded skill has no
-`scripts/board.mjs` snapshot; use the in-repo script when you need one.
+The bundle includes the embedded skill (`skill/SKILL.md`) and closing rule prompt injection, leaving `~/.dsh/AGENTS.md` untouched. *(Note: The embedded skill does not bundle `scripts/board.mjs`; run the script from your local clone if you need `BOARD.md` snapshots.)*
 
-### Option 1: install script (file skill + global instruction)
+### Option 1: Install Script (File Skill + Global Instruction)
 
 ```powershell
 # Windows
@@ -146,142 +133,105 @@ cd context-recap
 sh install.sh --global-instruction
 ```
 
-The scripts install `SKILL.md`, `references/` and `scripts/`, then merge the global instruction block
-into `~/.dsh/AGENTS.md`. The merge is idempotent and safe to re-run.
+The script copies `SKILL.md`, `references/`, and `scripts/` to `~/.dsh/skills/context-recap/` and safely merges the global instruction block into `~/.dsh/AGENTS.md` (idempotent and safe to re-run).
 
-### Option 2: manual installation
+### Option 2: Manual Installation
 
-1. Copy `SKILL.md`, `references/` and `scripts/` to `~/.dsh/skills/context-recap/`.
+1. Copy `SKILL.md`, `references/`, and `scripts/` into `~/.dsh/skills/context-recap/`.
 2. Append the contents of `AGENTS.md.template` to `~/.dsh/AGENTS.md`.
 
 ### Verification
 
-Start a new session, submit a substantive task, and check that a card with frontmatter appears at
-`.context-recap/<session-id>.md`, that no sidebar pops up, and that the answer body contains no recap
-text. Then ask for the global view and check that `.context-recap/BOARD.md` is produced with the right
-grouping; if the plugin is installed, refresh the page and the right sidebar guide should list "Board".
+1. Start a new session and complete a substantive task.
+2. Verify that `.context-recap/<session-id>.md` is created with valid frontmatter, while the chat response remains clean with no sidebar pop-up.
+3. Ask the assistant for a global overview to verify `.context-recap/BOARD.md` generation, or refresh DSH and check the **Board** tab in the right sidebar if using the plugin.
 
-## How It Is Wired
+## Architecture & Wiring
 
-The behaviour can be provided by three interchangeable carriers:
+The workflow is powered by three interchangeable components:
 
-| Component | Location | Responsibility |
-|---|---|---|
-| Plugin bundle (recommended) | Repository root, installed via `install_bundle` or Add plugin | Right-sidebar "Board" tab; the Host half registers the embedded skill and the closing-rule prompt section |
-| File skill | `~/.dsh/skills/context-recap/SKILL.md` | Defines the steps, the card format, the board command and the boundaries |
-| Global instruction | Marked block in `~/.dsh/AGENTS.md` | Declares the behaviour as default and guarantees per-turn activation |
+| Component                       | Location                                               | Responsibility                                               |
+| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| **Plugin Bundle (Recommended)** | Repository root (via `Add plugin` or `install_bundle`) | Renders the right-sidebar **Board** tab; registers the embedded skill and system prompt rule via the Host entry. |
+| **File Skill**                  | `~/.dsh/skills/context-recap/SKILL.md`                 | Defines execution steps, card schema, board commands, and operational boundaries. |
+| **Global Instruction**          | Marked block in `~/.dsh/AGENTS.md`                     | Enforces automatic per-turn execution as a default behavior. |
 
-With the plugin installed, the skill and the closing rule come from the bundle: the Host `index.js` calls
-`ctx.skills.register` for the embedded skill and `ctx.systemPrompt.section` for the prompt section. When
-the `<!-- context-recap:begin -->` block is still present in `~/.dsh/AGENTS.md`, the prompt section is
-skipped to avoid duplicate tokens. A file skill, when present, takes precedence over the embedded one.
+When the plugin is installed, `index.js` registers the embedded skill via `ctx.skills.register` and injects the closing rule via `ctx.systemPrompt.section`. If an existing `<!-- context-recap:begin -->` block is detected in `~/.dsh/AGENTS.md`, the plugin skips prompt injection to avoid duplicate tokens. A local file skill always takes precedence over the embedded skill.
 
-Installing the skill alone is insufficient. On every turn DSH injects only the skill's identifier and
-description into the system prompt; whether the skill is loaded is decided by the model. Measured result:
-in a new session `context-recap` was present in the skill catalogue, yet two consecutive turns produced
-zero tool calls and no recap. The "must run" constraint therefore comes from either the plugin's prompt
-section or the global instruction block, both of which reach the system prompt of every session.
+**Why a Prompt Rule is Required**: DSH only injects a skill's name and description into the system prompt by default, leaving activation up to the model. In testing, `context-recap` was present in the skill catalog yet remained uninvoked across consecutive turns. Injecting the mandatory rule via the plugin or `~/.dsh/AGENTS.md` guarantees consistent execution.
 
-The block is delimited by `<!-- context-recap:begin -->` and `<!-- context-recap:end -->`. The install
-scripts replace the block rather than appending to it, so they are safe to re-run. Removing the block
-turns off that route.
+The global instruction block is bounded by `<!-- context-recap:begin -->` and `<!-- context-recap:end -->`. Re-running the install script updates this block in place; deleting it disables the global instruction trigger.
 
-## Dependencies and Fallbacks
+## Dependencies & Fallbacks
 
-The card itself never calls `sidebar_open`; that tool is used only when generating the on-demand
-`BOARD.md` snapshot (a DSH built-in tool — no third-party sidebar plugin — that also requires the
-"model may open files in the sidebar" setting).
-- The board needs Node.js (`node` on `PATH`). Without it, run the script with DSH's bundled Electron:
-  `$env:ELECTRON_RUN_AS_NODE='1'; & $env:DSH_NODE_EXECUTABLE <path to board.mjs>`.
-- The board reads `~/.dsh/storages/workspace.json` (an internal DSH format; the script tolerates both
-  `tables.workspaces` and `global.workspaces` layouts). Outside DSH, or when the file is unreadable, the
-  board is unavailable and only cards work.
-- If the workspace is not writable (read-only, or the sandbox rejects `write`): note it briefly in the
-  answer; do not retry in a loop.
-- If the shell is unavailable and `DSH_SESSION_ID` cannot be read: use `.context-recap/_unknown.md` and
-  do not retry.
+- **Sidebar Tool**: Card creation never triggers `sidebar_open`. It is only invoked when generating an on-demand `BOARD.md` snapshot (requires DSH's built-in sidebar capability and the *"Allow model to open files in sidebar"* setting).
 
-## Scope and Constraints
+- **Node.js**: `board.mjs` requires `node` in your `PATH`. If unavailable, run it using DSH's bundled Electron runtime:
 
-- The card is a working artifact, not a deliverable: do not `present` it and do not build a directory
-  structure around it.
-- `.context-recap/BOARD.md` is generated: never hand-edit it, re-run the script after changing cards.
-- Archiving is not deleting: archived sessions keep their cards on disk and simply drop out of the board.
-- If the workspace is a git repository, suggest adding `.context-recap/` to `.gitignore` the first time
-  the file is created (say it once).
-- Requires a DSH version that supports `AGENTS.md` global instructions and a skill directory.
-- Project-level use: copy `AGENTS.md.template` to `AGENTS.md` at the project root to scope the behaviour
-  to a single project. The `.template` extension exists for this reason: were the file named `AGENTS.md`,
-  DSH would treat it as a directory-level instruction and inject it automatically as soon as the
-  repository is cloned into a workspace.
+  ```powershell
+  $env:ELECTRON_RUN_AS_NODE='1'; & $env:DSH_NODE_EXECUTABLE <path-to-board.mjs>
+  ```
 
-## Cost
+- **Workspace Metadata**: Reads `~/.dsh/storages/workspace.json` (supports both `tables.workspaces` and `global.workspaces` schemas). Outside DSH or if the file is unreadable, board aggregation is disabled while card creation continues normally.
 
-- Per substantive answer: no recap output in the body, one `write` (incremental), no sidebar pop-up,
-  plus a single shell call per session to read `DSH_SESSION_ID`.
-- The board tab reads cards and JSON only when opened — no network requests, no LLM calls; `BOARD.md`
-  is generated on demand.
-- Card and board text stay on disk and consume no prompt tokens.
+- **Read-Only Workspaces**: If the workspace rejects file writes, the model briefly notes this in the response without retrying in a loop.
+
+- **Missing Session ID**: If shell access is unavailable and `DSH_SESSION_ID` cannot be read, cards fall back to `.context-recap/_unknown.md`.
+
+## Scope & Constraints
+
+- **Working Artifact Only**: Never formally `present` cards as final deliverables or build extra directory trees around them.
+- **Generated Board**: Never manually edit `.context-recap/BOARD.md`; re-run `board.mjs` after updating cards.
+- **Archiving vs. Deleting**: Archiving a session hides its card from the board without deleting the file from disk.
+- **Git Ignore**: When creating `.context-recap/` inside a Git repository for the first time, the model suggests adding `.context-recap/` to `.gitignore` once.
+- **Project-Scoped Usage**: Copy `AGENTS.md.template` to `AGENTS.md` in a specific project root to enable `context-recap` solely for that project. *(The `.template` suffix prevents DSH from auto-injecting the file if this repository itself is cloned into a workspace.)*
+
+## Overhead & Cost
+
+- **Per Substantive Turn**: Zero extra chat tokens, one incremental file write, no sidebar pop-up, and one cached shell call per session to read `DSH_SESSION_ID`.
+- **Board**: The sidebar tab reads local files only when opened—zero network requests and zero LLM calls. `BOARD.md` is generated strictly on demand.
+- **Context Savings**: All card and board data remains on disk and never enters the model's prompt context.
 
 ## Repository Layout
 
-```
-package.json                Plugin manifest: bundle patch, client entry, exports, files whitelist
-index.js                    Host half: registers the embedded skill and the prompt section
-client.js                   Right-sidebar "Board" page (slot + sidebar tab)
-cordis.patch.yml            Patch that mounts the plugin into the profile
-locale/{zh,en}.json         Plugin title, description and UI strings
+```text
+package.json                Plugin manifest (bundle patch, client entry, exports, file whitelist)
+index.js                    Host entry: registers embedded skill and system prompt rule
+client.js                   Client entry: right-sidebar "Board" UI tab
+cordis.patch.yml            Cordis profile patch for mounting the plugin
+locale/{zh,en}.json         Localization strings (Chinese & English)
 icon.svg                    Plugin icon
-skill/SKILL.md              Embedded skill body (registered by the plugin)
-docs/                       DETAIL.md and plugin notes
-SKILL.md                    Skill body: steps, card format, board command, boundaries
-AGENTS.md.template          Global instruction fragment: default behaviour and board trigger
-references/recap-format.md  Card template, worked examples, legacy-card notes
-scripts/board.mjs           Aggregator: unarchived sessions → cards → BOARD.md
-install.ps1                 Windows installer
-install.sh                  macOS / Linux installer
+skill/SKILL.md              Embedded skill definition bundled with the plugin
+docs/                       Detailed architecture notes (DETAIL.md)
+SKILL.md                    Standalone file skill definition
+AGENTS.md.template          Global/project instruction snippet
+references/recap-format.md  Card templates, examples, and legacy card compatibility notes
+scripts/board.mjs           CLI aggregator: unarchived sessions → cards → BOARD.md
+install.ps1                 Windows installation script
+install.sh                  macOS / Linux installation script
 README.md                   English documentation (default)
 README.zh-CN.md             Simplified Chinese documentation
 ```
 
 ## Maintenance Notes
 
-- `SKILL.md`, `AGENTS.md.template`, `references/*.md` and `scripts/*.mjs` must be UTF-8 without BOM.
-- `install.ps1` contains Chinese text and must be saved as UTF-8 with BOM. Windows PowerShell 5.1
-  decodes BOM-less UTF-8 as ANSI; paired GBK byte sequences then consume trailing quotes and newlines,
-  merging adjacent statements into a string literal.
-- `install.sh` must keep LF line endings (pinned by `.gitattributes`).
-- The install scripts are unsigned; invoke them with `powershell -NoProfile -ExecutionPolicy Bypass -File`.
-- The backup directory must live outside `skills/`: every subdirectory of `skills/` is registered as a skill.
+- **Encoding**: `SKILL.md`, `AGENTS.md.template`, `references/*.md`, and `scripts/*.mjs` must use **UTF-8 without BOM**.
+- **PowerShell Encoding**: `install.ps1` contains Chinese characters and must be saved as **UTF-8 with BOM**. Windows PowerShell 5.1 interprets BOM-less UTF-8 as ANSI, causing paired GBK bytes to swallow trailing quotes and newlines.
+- **Line Endings**: `install.sh` must maintain **LF** line endings (enforced via `.gitattributes`).
+- **Execution Policy**: Install scripts are unsigned; execute them on Windows with `powershell -NoProfile -ExecutionPolicy Bypass -File`.
+- **Backups**: Keep any backup folders outside `skills/`, as DSH registers every subdirectory inside `skills/` as an active skill.
 
 ## Changelog
 
-- `v0.1.0`: introduced the skill plus global instruction; recaps were written to a workspace file and
-  displayed in the sidebar (plugin-style layout).
-- `v0.2.0`: the repository was collapsed into a single skill directory, removing the plugin-style layout;
-  the recap path was fixed at `.context-recap/<DSH_SESSION_ID>.md`.
-- `v0.3.0`: recaps moved to an inline blockquote at the end of the answer; sidebar, file writes and all
-  external dependencies removed.
-- `v0.4.0`: sidebar mechanism restored — write `.context-recap/<session-id>.md` and show it with
-  `sidebar_open`, leaving the answer body untouched; the sidebar is served by DSH's built-in tool
-  rather than a third-party plugin; shell, sidebar and read-only-workspace fallbacks documented.
-- `v0.5.0`: cards gained frontmatter (`title` / `status` / `updated` / `next` / `blocked_on`) and
-  incremental updates; `scripts/board.mjs` aggregates every unarchived session into `BOARD.md`
-  (blocked / doing / done / missing groups, legacy cards parsed on the fly); the installers now copy
-  `scripts/` too.
-- `v0.6.0`: the board became the only surface — cards no longer pop the sidebar and the body no longer
-  restates the recap; bodies shrank to objective / progress / next step in 10 lines; empty and
-  one-message sessions are folded by default (`--all` expands them); the persistent right-sidebar
-  board plugin ships with the repository.
-- `v0.6.1`: board visuals and interaction finalized — dot-and-rail list, green doing / gray done
-  gradient rows, spinner for running sessions, double-click to open, current-session highlight;
-  the done section collapses by default with its toggle above the group and keeps its state across
-  session switches and reloads; sessions without a card are no longer shown.
-- `v0.7.0`: the bundle became self-contained — `skill/SKILL.md` is registered as a runtime skill via
-  `ctx.skills.register`, and the closing rule is injected with `ctx.systemPrompt.section` (skipped when the
-  AGENTS.md block is present). One plugin install is enough; the file skill and installers became optional.
-- `v0.8.0`: the bundle moved to the repository root — the root `package.json` declares it, so
-  **Add plugin** accepts the repository URL directly; no subdirectory argument needed.
+- **`v0.1.0`**: Initial release combining a skill and global instruction; wrote recaps to workspace files and opened them in the sidebar.
+- **`v0.2.0`**: Consolidated repository into a single skill directory; standardized recap path to `.context-recap/<DSH_SESSION_ID>.md`.
+- **`v0.3.0`**: Switched to inline blockquotes at the end of responses; removed sidebar triggers, file writes, and external dependencies.
+- **`v0.4.0`**: Restored file-based recaps (`.context-recap/<session-id>.md`) opened via DSH's built-in `sidebar_open` tool, keeping chat bodies clean; added shell, sidebar, and read-only fallbacks.
+- **`v0.5.0`**: Added YAML frontmatter (`title`, `status`, `updated`, `next`, `blocked_on`) and incremental updates; introduced `scripts/board.mjs` to aggregate unarchived sessions into `BOARD.md`; updated installers to bundle `scripts/`.
+- **`v0.6.0`**: Made the board the sole UI surface—disabled automatic sidebar pop-ups and inline recaps; condensed card bodies to ≤ 10 lines; collapsed empty/single-message sessions by default (`--all` to expand); shipped the persistent sidebar board plugin.
+- **`v0.6.1`**: Finalized board UI and interactions—dot-and-rail layout, status gradient rows, active session spinners, double-click navigation, current-session highlight, persistent collapsible "Done" section, and hiding cardless sessions.
+- **`v0.7.0`**: Made the plugin self-contained—registered `skill/SKILL.md` via `ctx.skills.register` and injected the closing rule via `ctx.systemPrompt.section` (auto-skipped if `AGENTS.md` block exists), making file installation optional.
+- **`v0.8.0`**: Promoted the repository root to a plugin bundle via root `package.json`, allowing direct installation via repository URL without subdirectory paths.
 
 ## License
 
